@@ -23,16 +23,8 @@ const scheduledHandler = function(fn, options = {}) {
     const logName = resolveFunctionLogName(event, options);
     const startedAt = Date.now();
 
-    await writeFunctionLog({
-      name: logName,
-      status: 'running',
-      statusCode: '',
-      message: 'started',
-      detail: {
-        at: new Date().toISOString(),
-        query: event?.queryStringParameters || null
-      }
-    });
+    // Skip "running" sheet write — each log upsert costs Sheets reads and hits
+    // the 60 read/min quota when slots are published back-to-back manually.
 
     try {
       const result = await fn(event);

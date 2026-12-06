@@ -1,4 +1,5 @@
 const getSheetDoc = require('./getSheetDoc');
+const getSheetRows = getSheetDoc.getSheetRows;
 
 const LOGS_SHEET = process.env.FUNCTION_LOGS_SHEET || 'logs';
 
@@ -35,7 +36,7 @@ const writeFunctionLog = async function(entry) {
       return;
     }
 
-    const rows = await sheet.getRows();
+    const rows = await getSheetRows(sheet);
     const existing = rows.find(row => String(row.function || '') === entry.name);
     const payload = {
       function: entry.name,

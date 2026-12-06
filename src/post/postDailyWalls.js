@@ -1,4 +1,5 @@
 const getSheetDoc = require('../utils/getSheetDoc');
+const getSheetRows = getSheetDoc.getSheetRows;
 const {TYPES, HOROSCOPES} = require('../constants');
 const getDate = require('../utils/getDate');
 const postWallWithPromo = require('./postWallWithPromo');
@@ -173,7 +174,7 @@ const postDailyWalls = async function(slot) {
   const resolved = resolveDailySlot(slot);
 
   const doc = await getSheetDoc();
-  const rows = await doc.sheetsByIndex[0].getRows();
+  const rows = await getSheetRows(doc.sheetsByIndex[0]);
 
   // Prefer sheet content_date so next-day manual catch-up still posts for the
   // prepared day (evening fetch has not overwritten the sheet yet).

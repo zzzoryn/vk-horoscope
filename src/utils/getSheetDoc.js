@@ -106,7 +106,16 @@ const getGoogleCredentials = function() {
   };
 };
 
-const getSheetDoc = async function() {
+const withRetry = require('./withRetry');
+const {isQuotaError} = withRetry;
+
+const DOC_CACHE_TTL_MS = 50 * 1000;
+
+let cachedDoc;
+let cachedAt = 0;
+let loadPromise;
+
+const loadSheetDoc = async function() {
   const creds = getGoogleCredentials();
   const doc = new GoogleSpreadsheet(process.env.GOOGLE_SHEET_ID);
 
@@ -119,6 +128,43 @@ const getSheetDoc = async function() {
   return doc;
 };
 
+/**
+ * Cached spreadsheet handle — cuts repeat loadInfo within warm Netlify/local process.
+ * Retries on Sheets 429 (60 read/min/user).
+ */
+const getSheetDoc = async function() {
+  const now = Date.now();
+
+  if (cachedDoc && now - cachedAt < DOC_CACHE_TTL_MS) {
+    return cachedDoc;
+  }
+
+  if (!loadPromise) {
+    loadPromise = withRetry(loadSheetDoc, 3, 8000, {shouldRetry: isQuotaError})
+      .then(doc => {
+        cachedDoc = doc;
+        cachedAt = Date.now();
+        loadPromise = undefined;
+        return doc;
+      })
+      .catch(error => {
+        loadPromise = undefined;
+        throw error;
+      });
+  }
+
+  return loadPromise;
+};
+
+/**
+ * @param sheet {*}
+ * @return {Promise<object[]>}
+ */
+const getSheetRows = async function(sheet) {
+  return withRetry(() => sheet.getRows(), 3, 8000, {shouldRetry: isQuotaError});
+};
+
 module.exports = getSheetDoc;
+module.exports.getSheetRows = getSheetRows;
 module.exports.getGoogleCredentials = getGoogleCredentials;
 module.exports.normalizePrivateKey = normalizePrivateKey;
