@@ -1,7 +1,21 @@
 // const {POST_FOOTER, COMMUNITY_COMMENT} = require('./promoTexts');
+const {VK} = require('vk-io');
 const getDate = require('../utils/getDate');
 const asciiDateKey = require('../utils/asciiDateKey');
-const {getVkForGroup, groupIdFromOwnerId} = require('../utils/getVkGroupToken');
+
+let userVk;
+
+const getUserVk = function() {
+  if (!process.env.VK_API_TOKEN) {
+    throw new Error('VK_API_TOKEN is required for wall.post');
+  }
+
+  if (!userVk) {
+    userVk = new VK({token: process.env.VK_API_TOKEN});
+  }
+
+  return userVk;
+};
 
 /**
  * Stable ASCII guid for wall.post idempotency.
@@ -27,17 +41,17 @@ const enrichPostResponse = function(response, ownerId) {
 };
 
 /**
- * wall.post via community tokens (env or Google Sheet).
+ * wall.post via user token (community keys currently return Code 5 "invalid token type").
+ * Posts still appear from the community when from_group=1.
  * Promo comment disabled — see commented block below.
  *
  * @param params {{ owner_id: number, from_group: number, message: string, attachments?: string|string[], guid?: string }}
  * @return {Promise<{ post_id: number, owner_id: number, wall_url: string }>}
  */
 const postWallWithPromo = async function(params) {
-  const groupId = groupIdFromOwnerId(params.owner_id);
-  const groupVk = await getVkForGroup(groupId);
+  const vk = getUserVk();
 
-  const response = await groupVk.api.wall.post({
+  const response = await vk.api.wall.post({
     owner_id: params.owner_id,
     from_group: params.from_group,
     // message: `${params.message}\n\n${POST_FOOTER}`,
@@ -52,7 +66,7 @@ const postWallWithPromo = async function(params) {
   //   : undefined;
   //
   // try {
-  //   await groupVk.api.wall.createComment({
+  //   await vk.api.wall.createComment({
   //     owner_id: params.owner_id,
   //     post_id: response.post_id,
   //     from_group: 1,
